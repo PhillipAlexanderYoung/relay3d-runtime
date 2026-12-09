@@ -127,6 +127,9 @@ export function createRelayServer({
     return { rooms: rooms.size - probeRooms, capacity: maxRooms, paired, connections: peers.size,
       probeRooms, ...counters }
   }
+  async function isReady() {
+    try { return (await readiness()) === true } catch { return false }
+  }
   async function checks(req, res) {
     const path = req.url.split('?')[0]
     if (req.method === 'GET' || req.method === 'HEAD') {
@@ -137,12 +140,11 @@ export function createRelayServer({
       }
       if (path === '/healthz') return reply(200, { ok: true })
       if (path === '/readyz') {
-        let ok = false
-        try { ok = (await readiness()) === true } catch {}
+        const ok = await isReady()
         return reply(ok ? 200 : 503, { ok })
       }
       if (metricsKey && path === '/internal/metrics' && matches(req.headers.authorization, 'Bearer ' + metricsKey)) {
-        return reply(200, { ...metrics(), ready: true, billingAvailable: false,
+        return reply(200, { ...metrics(), ready: await isReady(), billingAvailable: false,
           monthlyRecurringCents: null, activeSubscriptions: null, pastDue: null })
       }
     }

@@ -251,6 +251,22 @@ test('readiness fails closed while liveness stays public and counts require sepa
   assert.throws(() => createRelayServer({ probeKey: 'a'.repeat(43), metricsKey: 'a'.repeat(43) }), /separate/)
 })
 
+test('private relay metrics report the same readiness as the public check', async t => {
+  let available = false
+  const metricsKey = 'm'.repeat(43)
+  const { get } = await fixture(t, {
+    metricsKey,
+    async readiness() { if (!available) throw Error('dependency unavailable'); return true },
+  })
+  for (available of [false, true]) {
+    const status = await get('/readyz')
+    const metrics = await get('/internal/metrics', { headers: { authorization: 'Bearer ' + metricsKey } })
+    assert.equal(status.status, available ? 200 : 503)
+    assert.equal(metrics.status, 200)
+    assert.equal((await metrics.json()).ready, available)
+  }
+})
+
 test('owner grants are atomic, opaque and released when either side disconnects', async t => {
   const metricsKey = 'h'.repeat(43)
   const { connect, get } = await fixture(t, {
