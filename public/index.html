@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b1016">
+  <meta name="referrer" content="no-referrer">
+  <title>Relay3D · Phone link</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="data:,">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main>
+    <header><a class="wordmark" href="/">Relay<span>3D</span></a><span id="host">Runtime</span></header>
+    <section class="intro">
+      <p id="step" class="eyebrow">Phone link</p>
+      <h1 id="title">Link two phones.</h1>
+      <p id="description">Use one as a sensor. Watch its 3D twin move on the other. Keep both browsers open.</p>
+    </section>
+    <div class="layout">
+      <section class="panel">
+        <div class="rail"><strong id="model">Phone twin</strong><span id="status" role="status">Local preview</span></div>
+        <div class="stage"><div id="twin"></div><span id="pulseRing" hidden></span></div>
+        <div class="meters">
+          <div><small>Pitch</small><b id="beta">—</b></div>
+          <div><small>Roll</small><b id="gamma">—</b></div>
+          <div><small>Battery</small><b id="battery">—</b></div>
+          <div><small>Pulses</small><b id="pulses">0</b></div>
+        </div>
+      </section>
+      <section class="actions">
+        <p id="error" role="alert" hidden></p>
+        <div id="idle" hidden>
+          <div id="payment" hidden>
+            <h2>Relay Cloud · Stripe test</h2>
+            <p id="price"></p>
+            <button id="buy" class="primary">Try test checkout</button>
+          </div>
+          <div id="sender">
+            <label id="keyLabel" hidden>Relay access key<input id="key" type="password" autocomplete="off" maxlength="256"></label>
+            <button id="start" class="primary">Share this phone <span>→</span></button>
+          </div>
+          <button id="joinOption" class="secondary">View another phone</button>
+          <div id="paste" hidden>
+            <p>Scan the QR code with your phone’s camera or paste the private link below.</p>
+            <label>Invitation link<input id="invitation" type="url" autocomplete="off" spellcheck="false" placeholder="Paste link here"></label>
+            <button id="openInvite" class="secondary">Open invitation</button>
+          </div>
+          <p class="note">Sharing includes tilt, battery when available, and taps on Send pulse. Camera, audio and location stay off.</p>
+          <button id="portal" hidden class="text">Manage test subscription</button>
+        </div>
+        <div id="offer" hidden>
+          <button id="accept" class="primary">Join as viewer <span>→</span></button>
+          <p class="note">Read-only access to this session. This phone won’t send sensor data.</p>
+        </div>
+        <div id="qr" hidden>
+          <canvas id="code" aria-label="One-time invitation for the viewing phone"></canvas>
+          <button id="copy" class="secondary">Copy private link</button>
+          <input id="fallback" aria-label="Private link" readonly hidden>
+          <p class="note">One viewer · Expires in two minutes. Only share this code with someone you trust.</p>
+        </div>
+        <div id="approval" hidden>
+          <button id="allow" class="primary">Allow viewing</button>
+          <p class="note">Only approve if the code above matches the other screen.</p>
+        </div>
+        <div id="transmit" hidden>
+          <button id="ping" class="primary">Send pulse</button>
+          <button id="pause" class="secondary">Pause sharing</button>
+          <p class="note" id="sensor"></p>
+        </div>
+        <div id="receive" hidden><p id="age" aria-live="off">Waiting for the first reading…</p></div>
+        <button id="stop" class="secondary" hidden>End link</button>
+        <div id="pack">
+          <details><summary>Use a different 3D twin</summary>
+            <p class="note">Open a compatible Relay3D .remote.json file up to 8 MiB. It stays on this screen. Tilt moves the model as one piece.</p>
+            <label class="secondary file">Open local package<input type="file" id="file" accept=".json,application/json"></label>
+            <button id="reset" class="text" hidden>Restore phone twin</button>
+            <p class="note" role="status" id="fileMessage"></p>
+          </details>
+        </div>
+      </section>
+    </div>
+    <footer><span>Read-only · No app install</span><a href="https://github.com/PhillipAlexanderYoung/relay3d-runtime" target="_blank" rel="noopener noreferrer">Self-host for free ↗</a></footer>
+    <noscript>Enable JavaScript to link these browsers.</noscript>
+  </main>
+</body></html>
