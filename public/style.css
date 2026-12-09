@@ -75,3 +75,9 @@ footer a{color:#d6e3ed}
   #code{width:min(265px,85%);margin:25px auto 20px}
 }
 @media(prefers-reduced-motion:reduce){#pulseRing{animation:none}button{transition:none}}
+#cloud{margin-bottom:14px}
+#price{font-size:14px}
+.account{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.account button{width:auto}
+#logout{color:var(--muted)}
+#loginNote{color:var(--mint)}

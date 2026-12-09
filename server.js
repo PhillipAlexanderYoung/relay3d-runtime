@@ -90,7 +90,12 @@ export function createRelayServer({
   origin = process.env.RELAY3D_ORIGIN,
   hostKey = process.env.RELAY3D_HOST_KEY,
   authorizeCreate,
+  ownerForCreate,
   handleRequest,
+  readiness = () => true,
+  billingMode,
+  metricsKey,
+  probeKey,
   managed = false,
   maxRooms = 32,
   handshakeMs = 10_000,
@@ -100,15 +105,54 @@ export function createRelayServer({
   framesPerSecond = 30,
 } = {}) {
   const expected = origin ? parseOrigin(origin) : null
+  if (!Number.isSafeInteger(maxRooms) || maxRooms < 1 || maxRooms > 10000) throw Error('Invalid room limit.')
+  if (ownerForCreate && authorizeCreate) throw Error('Choose one creation policy.')
+  for (const secret of [metricsKey, probeKey]) {
+    if (secret != null && (!/^[a-zA-Z0-9_-]{32,256}$/.test(secret) || secret === hostKey)) {
+      throw Error('Use separate random monitoring keys of at least 32 characters.')
+    }
+  }
+  if (metricsKey && metricsKey === probeKey) throw Error('Use separate monitoring keys.')
   const requiresKey = !managed && Boolean(authorizeCreate || hostKey)
   const config = managed ? { managed: true, requiresKey } : { requiresKey }
+  if (managed && billingMode) config.billingMode = billingMode
   const authorize = authorizeCreate ?? (key => !managed && (!hostKey || matches(key, hostKey)))
   const rooms = new Map()
+  const owners = new Set()
+  let probeRooms = 0
+  const counters = { created: 0, denied: 0, frames: 0 }
+  function metrics() {
+    let paired = 0
+    for (const room of rooms.values()) if (!room.probe && room.viewer) paired++
+    return { rooms: rooms.size - probeRooms, capacity: maxRooms, paired, connections: peers.size,
+      probeRooms, ...counters }
+  }
+  async function checks(req, res) {
+    const path = req.url.split('?')[0]
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      const reply = (code, data) => {
+        res.writeHead(code, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify(data))
+        return true
+      }
+      if (path === '/healthz') return reply(200, { ok: true })
+      if (path === '/readyz') {
+        let ok = false
+        try { ok = (await readiness()) === true } catch {}
+        return reply(ok ? 200 : 503, { ok })
+      }
+      if (metricsKey && path === '/internal/metrics' && matches(req.headers.authorization, 'Bearer ' + metricsKey)) {
+        return reply(200, { ...metrics(), ready: true, billingAvailable: false,
+          monthlyRecurringCents: null, activeSubscriptions: null, pastDue: null })
+      }
+    }
+    return handleRequest ? handleRequest(req, res) : false
+  }
   const peers = new Set()
   const acceptUpgrade = bucket(10, 64)
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 3072, perMessageDeflate: false })
   const server = createServer((req, res) => {
-    serve(req, res, config, handleRequest).catch(() => {
+    serve(req, res, config, checks).catch(() => {
       if (res.headersSent) res.destroy()
       else res.writeHead(500).end()
     })
@@ -117,7 +161,10 @@ export function createRelayServer({
   function finish(peer, error) {
     if (!peers.has(peer)) return
     const room = peer.room
-    if (room) rooms.delete(room.id)
+    if (room && rooms.delete(room.id)) {
+      if (room.owner) owners.delete(room.owner)
+      if (room.probe) probeRooms--
+    }
     for (const member of room ? [room.source, room.viewer] : [peer]) {
       if (!member || !peers.delete(member)) continue
       member.room = null
@@ -129,7 +176,7 @@ export function createRelayServer({
   }
 
   function expired(room, now) {
-    return now - room.started >= lifetimeMs ||
+    return now - room.started >= (room.probe ? Math.min(lifetimeMs, 30_000) : lifetimeMs) ||
       now - room.lastFrame >= (room.viewer ? idleMs : pairMs)
   }
 
@@ -148,6 +195,7 @@ export function createRelayServer({
       if (!peer.takeFrame()) return fail('Sending too quickly.')
       const viewer = room.viewer.socket
       if (viewer.readyState !== WebSocket.OPEN || viewer.bufferedAmount > 64 * 1024) return finish(peer)
+      if (!room.probe) counters.frames++
       room.lastFrame = performance.now()
       viewer.send(JSON.stringify({ type: 'frame', data: msg.data }))
       return
@@ -158,18 +206,27 @@ export function createRelayServer({
         return fail('Access denied.')
       }
       peer.authorizing = true
-      const ok = await authorize(msg.key, peer.request)
+      const probe = Boolean(probeKey && matches(msg.key, probeKey))
+      const owner = !probe && ownerForCreate ? await ownerForCreate(peer.request) : null
+      const ok = probe || (ownerForCreate
+        ? typeof owner === 'string' && owner.length > 0 && owner.length <= 256
+        : await authorize(msg.key, peer.request))
       peer.request = null
       peer.authorizing = false
       if (!peers.has(peer) || peer.socket.readyState !== WebSocket.OPEN) return
       if (performance.now() >= peer.deadline) return fail('Connection timed out.')
-      if (ok !== true) return fail('Access denied.')
-      if (rooms.size >= maxRooms) return fail('Relay is full. Try again later.')
+      // No await between the quota check and reserving both the room and owner.
+      if (ok !== true) { counters.denied++; return fail('Access denied.') }
+      if (owner && owners.has(owner)) return fail('End the other session on this account first.')
+      if (probe ? probeRooms : rooms.size - probeRooms >= maxRooms) return fail('Relay is full. Try again later.')
       const id = randomBytes(16).toString('base64url')
       const token = randomBytes(32).toString('base64url')
       const now = performance.now()
-      peer.room = { id, token, source: peer, viewer: null, started: now, lastFrame: now }
+      peer.room = { id, token, owner, probe, source: peer, viewer: null, started: now, lastFrame: now }
       rooms.set(id, peer.room)
+      if (owner) owners.add(owner)
+      if (probe) probeRooms++
+      else counters.created++
       peer.socket.send(JSON.stringify({ type: 'created', room: id, token }))
       return
     }
@@ -226,11 +283,15 @@ export function createRelayServer({
     clearInterval(timer)
     sockets.close()
   })
+  server.relayMetrics = metrics
   return server
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const host = process.env.HOST || '127.0.0.1'
   const port = Number(process.env.PORT || 8787)
-  createRelayServer().listen(port, host, () => console.log('Relay3D listening on %s:%d', host, port))
+  createRelayServer({
+    metricsKey: process.env.RELAY3D_METRICS_KEY,
+    probeKey: process.env.RELAY3D_PROBE_KEY,
+  }).listen(port, host, () => console.log('Relay3D listening on %s:%d', host, port))
 }

@@ -32,10 +32,17 @@
       <section class="actions">
         <p id="error" role="alert" hidden></p>
         <div id="idle" hidden>
-          <div id="payment" hidden>
-            <h2>Relay Cloud · Stripe test</h2>
+          <div id="cloud" hidden>
+            <h2 id="planTitle">Relay Cloud</h2>
             <p id="price"></p>
-            <button id="buy" class="primary">Try test checkout</button>
+            <form id="login" hidden>
+              <label>Email for this account<input type="email" id="email" maxlength="254" autocomplete="email" required placeholder="you@example.com"></label>
+              <button class="primary" id="sendLogin">Email a sign-in link</button>
+              <p class="note" id="loginNote" role="status"></p>
+            </form>
+            <div id="payment" hidden>
+              <button id="buy" class="primary">Try test checkout</button>
+            </div>
           </div>
           <div id="sender">
             <label id="keyLabel" hidden>Relay access key<input id="key" type="password" autocomplete="off" maxlength="256"></label>
@@ -48,7 +55,10 @@
             <button id="openInvite" class="secondary">Open invitation</button>
           </div>
           <p class="note">Sharing includes tilt, battery when available, and taps on Send pulse. Camera, audio and location stay off.</p>
-          <button id="portal" hidden class="text">Manage test subscription</button>
+          <div class="account">
+            <button id="portal" hidden class="text">Manage test subscription</button>
+            <button id="logout" hidden class="text">Sign out</button>
+          </div>
         </div>
         <div id="offer" hidden>
           <button id="accept" class="primary">Join as viewer <span>→</span></button>

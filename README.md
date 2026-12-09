@@ -69,7 +69,18 @@ The viewer accepts files up to 8 MiB and up to 256 objects, subject to additiona
 - RELAY3D_ORIGIN restricts connections to the exact HTTPS origin. Plain HTTP is supported only for loopback development.
 - RELAY3D_HOST_KEY optionally protects room creation. A viewer only needs the invitation.
 
-For embedding a custom access policy, import createRelayServer from server.js. An optional asynchronous authorizeCreate(key, request) callback must return true to open a room. This code has no dependency on a hosted service.
+For embedding a custom access policy, import `createRelayServer` from `server.js`. A host can provide either `authorizeCreate(key, request)` returning exactly true, or `ownerForCreate(request)` returning a stable, opaque owner ID. The owner policy reserves one room per ID in the current server process. A null return denies access. Both functions may be asynchronous. A viewer still needs only the one-time invitation. The standalone runtime has no dependency on a hosted service.
+
+## Optional operations checks
+
+GET `/healthz` checks the process. GET `/readyz` also checks the host's optional `readiness()` callback. Both respond with a single `ok` flag. Failed readiness returns HTTP 503. The server exposes `relayMetrics()` to an embedding host with aggregate counts only.
+
+For a standalone deployment you can enable two independent operations features. Give each a distinct random value such as the result of `openssl rand -hex 32`. Keep both values out of browser code, URLs and logs. Leave them unset to disable them.
+
+- `RELAY3D_METRICS_KEY` enables GET `/internal/metrics` with an Authorization Bearer header. This reports room, peer and frame counts without any room IDs or readings. Restrict the route to your monitoring network.
+- `RELAY3D_PROBE_KEY` allows a trusted monitor to create one short-lived test room by passing this value as the create message key. It has a separate slot, lasts at most 30 seconds and cannot access another room. Treat the probe key as a secret that can start sessions.
+
+After a dropped connection, choose **Create a fresh invitation** on the source. The viewer scans it again. The old invitation is invalidated, and sharing requires approval each time.
 
 ## License
 
