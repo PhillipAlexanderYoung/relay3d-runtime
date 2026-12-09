@@ -9,6 +9,7 @@ const files = new Map([
   ['/', 'public/index.html'],
   ...['index.html', 'app.js', 'twin.js', 'style.css', 'link.js', 'phone.remote.json',
       'icon.svg'].map(name => ['/' + name, 'public/' + name]),
+  ['/examples/turntable.remote.json', 'examples/turntable.remote.json'],
   ['/vendor/qrcode.js', 'node_modules/qrcode-generator/dist/qrcode.mjs'],
   ...['three.module.js', 'three.core.js'].map(name => ['/vendor/' + name, 'node_modules/three/build/' + name]),
 ])

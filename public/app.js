@@ -37,7 +37,7 @@ function paint(state) {
 }
 function idle(message = '') {
   warn(message); offer = null
-  screen('idle','Phone link','Link two phones.','Use one as a sensor. Watch its 3D twin move on the other. Keep both browsers open.','Local preview')
+  screen('idle','Twin viewer','Open a digital twin.','Explore a Relay3D model in your browser. Drag to turn it, or link a phone to see it move with you.','Local preview')
   show('paste', false)
   const managed = config?.managed
   const account = managed && typeof config.signedIn === 'boolean'
@@ -231,17 +231,42 @@ $('copy').onclick = async () => {
     if (s===current && s.link) { $('fallback').value = s.link; show('fallback'); $('fallback').select() }
   }
 }
-$('file').onchange = async e => {
-  const file = e.target.files[0]
-  e.target.value = ''
-  if (!file) return
+let modelRequest = 0
+async function openModel(read) {
+  const request = ++modelRequest
   try {
-    if (file.size > 8*1024*1024) throw Error('Choose a file under 8 MiB.')
-    const name = twin.loadPack(JSON.parse(await file.text()))
-    write('model',name); show('reset'); write('fileMessage','Local geometry only. Automations and connections are off.')
-  } catch (err) { write('fileMessage',err instanceof SyntaxError ? 'Choose a valid package JSON file.' : err.message) }
+    const pack = await read()
+    if (request !== modelRequest) return
+    const name = twin.loadPack(pack)
+    write('model', name)
+    show('reset')
+    write('fileMessage', 'Drag sideways to rotate. This model stays in your browser.')
+  } catch (error) {
+    if (request === modelRequest) {
+      write('fileMessage', error instanceof SyntaxError ? 'Choose a valid package JSON file.' : error.message)
+    }
+  }
 }
-$('reset').onclick = () => { twin.reset(); write('model','Phone twin'); show('reset',false); write('fileMessage','') }
+$('sample').onclick = () => openModel(async () => {
+  const response = await fetch('/examples/turntable.remote.json', { redirect: 'error' })
+  if (!response.ok) throw Error('Could not open the turntable. Try again or open a local twin.')
+  return response.json()
+})
+$('file').onchange = event => {
+  const file = event.target.files[0]
+  event.target.value = ''
+  if (file) void openModel(async () => {
+    if (file.size > 8 * 1024 * 1024) throw Error('Choose a file no larger than 8 MiB.')
+    return JSON.parse(await file.text())
+  })
+}
+$('reset').onclick = () => {
+  ++modelRequest
+  twin.reset()
+  write('model', 'Phone twin')
+  show('reset', false)
+  write('fileMessage', '')
+}
 async function billing(button, path, host) {
   button.disabled=true
   try {

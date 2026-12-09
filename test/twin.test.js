@@ -71,3 +71,20 @@ test('reject recursive hierarchies and implausible mesh transforms', () => {
   asset.object.matrix = Array(16).fill(1e99)
   assert.throws(() => readTwinPack(pack([{id:'x'}],{x:JSON.stringify(asset)})), /invalid geometry/)
 })
+
+test('the bundled turntable has visible geometry and fits the local viewer', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const data = await readFile(new URL('../examples/turntable.remote.json', import.meta.url))
+  assert.ok(data.byteLength < 8 * 1024 * 1024)
+  const pack = JSON.parse(data)
+  // Studio uses these flags to expose each part in the editor.
+  for (const part of pack.objects) {
+    assert.equal(part.capabilities?.spatial, true, part.id)
+    assert.equal(part.capabilities?.renderable, true, part.id)
+  }
+  const model = readTwinPack(pack)
+  assert.equal(model.name, 'Marigold 45')
+  let visibleMeshes = 0
+  model.traverse(node => { if (node.isMesh && node.visible) visibleMeshes++ })
+  assert.ok(visibleMeshes >= 4)
+})
