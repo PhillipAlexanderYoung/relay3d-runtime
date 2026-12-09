@@ -239,3 +239,70 @@ test('rooms are isolated and payloads cannot be queued before pairing', async t 
   first.source.send(frame)
   assert.deepEqual(await first.viewer.next(), frame)
 })
+
+test('readiness fails closed while liveness stays public and counts require separate opt-in', async t => {
+  const { get } = await fixture(t, { readiness() { throw Error('internal detail') } })
+  assert.deepEqual(await (await get('/healthz')).json(), { ok: true })
+  const ready = await get('/readyz')
+  assert.equal(ready.status, 503)
+  assert.deepEqual(await ready.json(), { ok: false })
+  assert.equal((await get('/internal/metrics')).status, 404)
+  assert.throws(() => createRelayServer({ metricsKey: 'weak' }), /monitoring/)
+  assert.throws(() => createRelayServer({ probeKey: 'a'.repeat(43), metricsKey: 'a'.repeat(43) }), /separate/)
+})
+
+test('private relay metrics report the same readiness as the public check', async t => {
+  let available = false
+  const metricsKey = 'm'.repeat(43)
+  const { get } = await fixture(t, {
+    metricsKey,
+    async readiness() { if (!available) throw Error('dependency unavailable'); return true },
+  })
+  for (available of [false, true]) {
+    const status = await get('/readyz')
+    const metrics = await get('/internal/metrics', { headers: { authorization: 'Bearer ' + metricsKey } })
+    assert.equal(status.status, available ? 200 : 503)
+    assert.equal(metrics.status, 200)
+    assert.equal((await metrics.json()).ready, available)
+  }
+})
+
+test('owner grants are atomic, opaque and released when either side disconnects', async t => {
+  const metricsKey = 'h'.repeat(43)
+  const { connect, get } = await fixture(t, {
+    managed: true, metricsKey,
+    async ownerForCreate(req) {
+      await new Promise(resolve => setImmediate(resolve))
+      return req.headers.cookie === 'session=valid' ? 'opaque-user' : null
+    },
+  })
+  const options = { headers: { cookie: 'session=valid' } }
+  const contenders = await Promise.all([connect(options), connect(options)])
+  const replies = await Promise.all(contenders.map(peer => peer.ask({ type: 'create' })))
+  assert.deepEqual(replies.map(r => r.type).sort(), ['created', 'error'])
+  assert.equal((await (await connect()).ask({ type: 'create' })).type, 'error')
+  const index = replies.findIndex(r => r.type === 'created')
+  const { room, token } = replies[index]
+  const viewer = await connect()
+  assert.equal((await viewer.ask({ type: 'join', room, token })).type, 'joined')
+  assert.equal((await get('/internal/metrics')).status, 404)
+  const stats = await (await get('/internal/metrics', { headers: { authorization: 'Bearer ' + metricsKey } })).json()
+  assert.equal(stats.rooms, 1)
+  assert.equal(stats.paired, 1)
+  assert.doesNotMatch(JSON.stringify(stats), new RegExp([room, token, 'opaque-user', 'valid', metricsKey].join('|')))
+  viewer.socket.close()
+  const source = contenders[index]
+  await source.closed
+  assert.equal((await (await connect(options)).ask({ type: 'create' })).type, 'created')
+})
+
+test('a synthetic pair has its own slot and never grants another device a source room', async t => {
+  const probeKey = 's'.repeat(43)
+  const { connect, pair } = await fixture(t, { maxRooms: 1, managed: true, probeKey,
+    ownerForCreate: req => req.headers.cookie === 'pass' ? 'member' : null })
+  await pair(probeKey)
+  assert.equal((await (await connect()).ask({ type: 'create', key: probeKey })).type, 'error')
+  assert.equal((await (await connect()).ask({ type: 'create', key: 'wrong' })).type, 'error')
+  const user = await connect({ headers: { cookie: 'pass' } })
+  assert.equal((await user.ask({ type: 'create' })).type, 'created')
+})

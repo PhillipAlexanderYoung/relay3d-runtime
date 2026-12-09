@@ -8,7 +8,7 @@ const write = (id, value) => { $(id).textContent = value }
 const warn = message => { write('error', message); show('error', Boolean(message)) }
 const twin = mountTwin($('twin'))
 const initial = () => ({ beta: null, gamma: null, battery: null, charging: null, pulses: 0, active: false })
-let current = null, config, offer, ringTimer
+let current = null, config, offer, ringTimer, reconnect, accessRequest = 0
 function takeFragment() {
   const fragment = location.hash
   if (fragment) history.replaceState(null, '', location.pathname)
@@ -39,8 +39,20 @@ function idle(message = '') {
   warn(message); offer = null
   screen('idle','Phone link','Link two phones.','Use one as a sensor. Watch its 3D twin move on the other. Keep both browsers open.','Local preview')
   show('paste', false)
-  show('payment', Boolean(config?.managed && !config.active && config.priceCents))
-  show('portal', Boolean(config?.managed && config.active))
+  const managed = config?.managed
+  const account = managed && typeof config.signedIn === 'boolean'
+  show('cloud', Boolean(managed))
+  show('login', Boolean(account && !config.signedIn))
+  show('logout', Boolean(account && config.signedIn))
+  show('payment', Boolean(managed && !config.active && (!account || config.signedIn && config.canCheckout)))
+  show('portal', Boolean(managed && (account ? config.canManage : config.active)))
+  write('joinOption', reconnect === 'viewer' ? 'Open a new invitation' : managed ? 'View another phone for free' : 'View another phone')
+  $('start').firstChild.textContent = reconnect === 'source' ? 'Create a fresh invitation ' : 'Share this phone '
+  if (reconnect) {
+    write('title', 'Pair again.')
+    write('description', reconnect === 'viewer' ? 'Ask the source for a new link or scan its new QR code. The old link has expired.' :
+      'Create a new link and confirm the viewer again. Sensors stay off until you approve.')
+  }
   show('sender', Boolean(config && (!config.managed || config.active)))
   show('keyLabel', Boolean(config?.requiresKey))
   $('key').value = $('invitation').value = ''
@@ -49,7 +61,11 @@ function idle(message = '') {
 function end(message) {
   const s = current
   current = null
+  reconnect = message && s?.room ? (s.viewer ? 'viewer' : 'source') : null
   if (s) {
+    clearTimeout(ringTimer)
+    show('pulseRing', false)
+    write('age', 'Waiting for the first reading…')
     clearInterval(s.timer); clearTimeout(s.timeout)
     s.socket?.close()
     window.removeEventListener('deviceorientation', s.tilt)
@@ -59,7 +75,7 @@ function end(message) {
     write('copy', 'Copy private link')
   }
   idle(message)
-  if (!config) void loadAccess()
+  if (!config || config.managed) void loadAccess()
 }
 function invite(value) {
   offer = parseInvite(value)
@@ -155,6 +171,7 @@ async function connect(invitation) {
   if (current) return
   if (!window.isSecureContext || !crypto.subtle) { warn('Use HTTPS to pair phones. Local testing also works on localhost.'); return }
   warn('')
+  reconnect = null
   const s = current = { viewer:Boolean(invitation), room:invitation?.room, state:initial(), seq:0 }
   const access = $('key').value
   $('key').value = ''
@@ -230,32 +247,80 @@ async function billing(button, path, host) {
   try {
     const response = await fetch('/billing/'+path, {method:'POST',redirect:'error'})
     const body = await response.json()
-    if (!response.ok || new URL(body.url).origin !== 'https://' + host) throw Error()
+    const url = new URL(body.url)
+    if (!response.ok || url.origin !== 'https://' + host || url.username || url.password) throw Error()
     location.assign(body.url)
   } catch { warn('Billing is unavailable. Please try again later.'); button.disabled=false }
 }
 $('buy').onclick = () => billing($('buy'),'checkout','checkout.stripe.com')
 $('portal').onclick = () => billing($('portal'),'portal','billing.stripe.com')
-async function loadAccess() {
+$('login').onsubmit = async event => {
+  event.preventDefault()
+  $('sendLogin').disabled = true
+  warn('')
+  write('loginNote', 'Sending your sign-in link…')
   try {
-    const res = await fetch('/config.json', {cache:'no-store'})
+    const res = await fetch('/billing/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: $('email').value.trim() }), redirect: 'error' })
+    if (!res.ok || (await res.json()).ok !== true) throw Error()
+    $('email').value = ''
+    write('loginNote', 'Check your email. Open the link on the phone you want to share, then confirm sign-in.')
+  } catch { write('loginNote', 'Could not send a sign-in link. Check the address and try again later.') }
+  finally { $('sendLogin').disabled = false }
+}
+$('logout').onclick = async () => {
+  $('logout').disabled = true
+  try {
+    const res = await fetch('/billing/logout', { method: 'POST', redirect: 'error' })
+    if (!res.ok || (await res.json()).ok !== true) throw Error()
+    location.replace('/')
+  } catch { warn('Could not sign out. Check your connection and try again.'); $('logout').disabled = false }
+}
+function plan(body) {
+  const test = body.test
+  const amount = '$' + (body.priceCents / 100).toFixed(2) + '/month'
+  const label = test ? 'Relay Cloud · Test' : 'Relay Cloud · Paid'
+  write('host', label)
+  write('planTitle', body.active ? 'Your plan is active' : label)
+  const price = test ? amount + ' in test mode. No real charge.' : amount + ', billed monthly until canceled.'
+  const note = body.active ? 'One source session at a time.' :
+    body.signedIn && !body.canCheckout ? 'Check your subscription to resume sharing.' : 'Only the source needs a plan.'
+  write('price', price + ' ' + note)
+  write('buy', test ? 'Try test checkout' : 'Subscribe for ' + amount)
+  write('portal', test ? 'Manage test subscription' : 'Manage subscription')
+}
+async function loadAccess() {
+  const request = ++accessRequest
+  try {
+    const res = await fetch('/config.json', { cache:'no-store', redirect:'error' })
     if (!res.ok) throw Error()
-    config = await res.json()
-    write('host',config.managed ? 'Relay Cloud · Test' : 'Self-hosted · Free')
-    if (config.managed) {
-      const access = await fetch('/billing/access',{cache:'no-store'})
+    const next = await res.json()
+    if (next.managed) {
+      const access = await fetch('/billing/access', { cache:'no-store', redirect:'error' })
       const body = await access.json()
-      if (!access.ok || body.test !== true || !(body.priceCents > 0)) throw Error()
-      config.active = body.active === true
-      config.priceCents = body.priceCents
-      write('price','$'+(body.priceCents/100).toFixed(2)+'/month in test mode. Only the source needs a plan. No real charge.')
+      const live = next.billingMode === 'live'
+      if (!access.ok || body.test !== !live || !Number.isSafeInteger(body.priceCents) ||
+          body.priceCents <= 0 || (live && typeof body.signedIn !== 'boolean')) throw Error()
+      Object.assign(next, { active: body.active === true, signedIn: body.signedIn, test: body.test,
+        priceCents: body.priceCents, canManage: body.canManage === true, canCheckout: body.canCheckout === true })
     }
+    if (request !== accessRequest) return
+    config = next
+    if (config.managed) plan(config)
+    else write('host','Self-hosted · Free')
     if (!current && !offer) idle($('error').textContent)
   } catch {
+    if (request !== accessRequest) return
     config=null
     if (!current && !offer) idle('Could not verify relay access. Reload this page to try again.')
   }
 }
+window.addEventListener('pageshow', e => {
+  if (e.persisted && !current && !offer) {
+    $('buy').disabled = $('portal').disabled = false
+    void loadAccess()
+  }
+})
 function boot() {
   const fragment = takeFragment()
   if (fragment) {
