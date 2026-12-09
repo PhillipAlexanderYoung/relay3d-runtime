@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0b1016">
   <meta name="referrer" content="no-referrer">
-  <title>Relay3D · Phone link</title>
+  <title>Relay3D Runtime · Twin viewer</title>
   <link rel="stylesheet" href="/style.css">
   <link rel="icon" href="data:,">
   <script type="module" src="/app.js"></script>
@@ -14,9 +14,9 @@
   <main>
     <header><a class="wordmark" href="/">Relay<span>3D</span></a><span id="host">Runtime</span></header>
     <section class="intro">
-      <p id="step" class="eyebrow">Phone link</p>
-      <h1 id="title">Link two phones.</h1>
-      <p id="description">Use one as a sensor. Watch its 3D twin move on the other. Keep both browsers open.</p>
+      <p id="step" class="eyebrow">Twin viewer</p>
+      <h1 id="title">Open a digital twin.</h1>
+      <p id="description">Explore a Relay3D model in your browser. Drag to turn it, or link a phone to see it move with you.</p>
     </section>
     <div class="layout">
       <section class="panel">
@@ -31,7 +31,14 @@
       </section>
       <section class="actions">
         <p id="error" role="alert" hidden></p>
+        <div id="pack">
+          <button id="sample" class="primary">Try the turntable <span aria-hidden="true">→</span></button>
+          <label class="secondary file">Open a local twin<input type="file" id="file" accept=".json,application/json"></label>
+          <button id="reset" class="text" hidden>Restore phone twin</button>
+          <p class="note" role="status" id="fileMessage"></p>
+        </div>
         <div id="idle" hidden>
+          <h2>Link a phone</h2>
           <div id="cloud" hidden>
             <h2 id="planTitle">Relay Cloud</h2>
             <p id="price"></p>
@@ -46,7 +53,7 @@
           </div>
           <div id="sender">
             <label id="keyLabel" hidden>Relay access key<input id="key" type="password" autocomplete="off" maxlength="256"></label>
-            <button id="start" class="primary">Share this phone <span>→</span></button>
+            <button id="start" class="secondary">Share this phone <span>→</span></button>
           </div>
           <button id="joinOption" class="secondary">View another phone</button>
           <div id="paste" hidden>
@@ -81,17 +88,9 @@
         </div>
         <div id="receive" hidden><p id="age" aria-live="off">Waiting for the first reading…</p></div>
         <button id="stop" class="secondary" hidden>End link</button>
-        <div id="pack">
-          <details><summary>Use a different 3D twin</summary>
-            <p class="note">Open a compatible Relay3D .remote.json file up to 8 MiB. It stays on this screen. Tilt moves the model as one piece.</p>
-            <label class="secondary file">Open local package<input type="file" id="file" accept=".json,application/json"></label>
-            <button id="reset" class="text" hidden>Restore phone twin</button>
-            <p class="note" role="status" id="fileMessage"></p>
-          </details>
-        </div>
       </section>
     </div>
-    <footer><span>Read-only · No app install</span><a href="https://github.com/PhillipAlexanderYoung/relay3d-runtime" target="_blank" rel="noopener noreferrer">Self-host for free ↗</a></footer>
-    <noscript>Enable JavaScript to link these browsers.</noscript>
+    <footer><a href="https://relay3d.knoxnetvms.com/?mode=build" target="_blank" rel="noopener noreferrer">Build in Relay3D Studio ↗</a><a href="https://github.com/PhillipAlexanderYoung/relay3d-runtime" target="_blank" rel="noopener noreferrer">Self-host for free ↗</a></footer>
+    <noscript>Enable JavaScript to view a twin or link two browsers.</noscript>
   </main>
 </body></html>

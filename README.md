@@ -1,87 +1,57 @@
 # Relay3D Runtime
 
-Turn a phone into a sensor for a live 3D twin. Use a second phone, tablet or laptop as the viewer. Both devices use a browser. Only the host needs to run a server.
+Relay3D turns things you care about into digital twins. A turntable can have a cabinet, a record, a tonearm and a speed selector. In Relay3D Studio you can position those parts, animate them and bind controls to them. Export the twin as a `.remote.json` file and take it with you.
 
-This MIT-licensed project includes the browser runtime, a small read-only relay and a local package viewer. You can run all three without a Relay3D account, a subscription, an AI key or a GPU server. Hosting and network costs are yours. The authoring studio and managed hosting service are separate products.
+This repository is the free, MIT-licensed **browser viewer and relay**. Open a compatible file, turn it around and inspect the model on a laptop, tablet or phone. You can also link a phone as a motion sensor. One browser is enough to start.
 
-## Try it on one computer
+[Explore Relay3D Studio](https://relay3d.knoxnetvms.com/discover) · [Build a twin](https://relay3d.knoxnetvms.com/?mode=build) · [Get the runtime](https://github.com/PhillipAlexanderYoung/relay3d-runtime/releases/latest)
 
-With Node.js 22 or newer and npm installed, run:
+![The Marigold 45 turntable open in the Relay3D runtime, with its grooved record, walnut cabinet and tonearm](docs/media/runtime-turntable.jpg)
+
+*Marigold 45 is the original example included in this repository. Open it from the viewer or use the file in your own project.* [Download the turntable](https://github.com/PhillipAlexanderYoung/relay3d-runtime/raw/refs/heads/main/examples/turntable.remote.json)
+
+## Run the viewer
+
+With Node.js 22 or newer and npm installed, start a local copy. No account, API key or subscription is required.
 
 ```sh
 git clone https://github.com/PhillipAlexanderYoung/relay3d-runtime.git
 cd relay3d-runtime
 npm ci --omit=dev --ignore-scripts
-npm test
 npm start
 ```
 
-1. Open http://127.0.0.1:8787 in two browser windows.
-2. In the first window, choose **Share this phone** and **Copy private link**.
-3. In the other window, choose **View another phone**, paste the link and open it. Choose **Join as viewer**.
-4. Compare the six digits on the two screens. Choose **Allow viewing** on the first screen if they match and you expect this viewer.
-5. Choose **Send pulse**. Both counters should advance. Try pausing or ending the session.
+1. Open [the local viewer](http://127.0.0.1:8787).
+2. Select **Try the turntable**. Drag sideways across the model to see the cabinet, record and arm from different angles.
+3. Select **Open a local twin** to inspect your own file. It stays in this browser.
 
-## Use two phones
+![A browser opens the included turntable and rotates it with a sideways drag](docs/media/open-a-twin.gif)
 
-The devices need to reach the same trusted HTTPS address. A phone's localhost refers to the phone itself, so a laptop's localhost URL won't work on a different device. Serve the app at the root of a dedicated origin. A private network with trusted TLS also works.
+*Captured in the running viewer. You can also open the* [still image](docs/media/runtime-turntable.jpg).
 
-On a server running Node and a TLS reverse proxy, put these settings in the service environment. Keep the host key out of source control, browser URLs and logs. Generate it once and store it securely for the person starting sessions.
+## Take a twin from Studio to the runtime
 
-```sh
-export RELAY3D_ORIGIN=https://relay.example.com
-export RELAY3D_HOST_KEY="$(openssl rand -hex 32)"
-npm start
-```
+| Action | Where it happens |
+| --- | --- |
+| Build a model, edit its parts, pose the scene, add animations and bind controls | Relay3D Studio |
+| Export an unencrypted PhysicalRemotePack v1 with secrets stripped | Relay3D Studio |
+| Open the file and rotate the assembled model | This runtime, in one browser |
+| Move the model with a phone’s tilt and display available readings | This runtime, with an optional relay session |
 
-Replace the example name with your domain. Use an access key for any reachable service. Without one, **anyone who can reach the service can start rooms**. One common configuration for Caddy on the same machine is:
+The viewer supports embedded static meshes, colors, transforms and simple solids. Choose a pack up to 8 MiB with at most 256 objects. Custom models require WebGL 2. Use Studio for animation clips, individual control bindings, audio, external assets and password-protected packs. Camera and device command integrations belong in the authoring and integration environment.
 
-```caddy
-relay.example.com {
-    reverse_proxy 127.0.0.1:8787
-}
-```
+![Relay3D Studio’s record shelf with Night Signal, Motor City Sessions and Field Notes](docs/media/relay3d-studio-record-shelf.jpg)
 
-Other reverse proxies must preserve the Host and Origin headers and forward WebSocket upgrades on /link. Keep the raw HTTP port private. Run a single process per origin and configure rate limits at your proxy before exposing it to the internet.
+*In Studio, select a record on the shelf to inspect its package, open it or download it. The shelf shows how different twins can travel in the same file format.* [Visit the record shelf](https://relay3d.knoxnetvms.com/discover#records)
 
-- **Phone one** opens the HTTPS address, enters the host key if configured, and chooses **Share this phone**.
-- **Phone two** scans the QR code with its regular camera and opens the invitation in its browser. Alternatively, paste the private link into **View another phone** on the same host.
-- Confirm the matching numbers and approve on phone one. Allow motion access if prompted. Keep the source tab visible and the device awake. Tilt it or tap **Send pulse** to see the change on phone two. Either device can end the link.
+## Add a live sensor
 
-Tilt and battery depend on the browser, permissions and hardware. Missing values appear as dashes. Pulse works without sensors. This is a foreground experience. When the source tab is hidden, readings pause or the connection can drop. Reconnect with a new invitation. Don't use it for unattended monitoring or critical alerts.
+Open the runtime in two windows on one computer to try the whole flow. In the first, select **Share this phone** and **Copy private link**. In the second, select **View another phone**, paste the link, open it and choose **Join as viewer**. Compare the six digits on both screens and select **Allow viewing** on the source. **Send pulse** works even on a computer without motion sensors.
 
-## Use your own model
+On a phone with motion access, tilting the source moves the whole model in the viewing browser. The viewer shows pitch, roll, supported battery and charging readings, and pulses. Models stay local to each browser. The relay forwards encrypted readings while the source tab is open.
 
-On the viewer select **Use a different 3D twin** and open an unencrypted, stripped Relay3D PhysicalRemotePack v1 JSON file. The model stays in that browser. The source sends measurements only. Tilt moves the whole model, with angles scaled to keep the screen visible.
+To use two physical devices, serve the runtime from a trusted HTTPS address they can both reach. The software is free to self-host. You choose the machine, network and hosting provider. [Self-hosting, privacy and operating limits](docs/self-hosting.md)
 
-The viewer accepts files up to 8 MiB and up to 256 objects, subject to additional mesh limits. It supports a subset of embedded static meshes, transforms and simple solids. It ignores unsupported parts, external assets, media, scripts, device bindings and commands. The built-in phone works with a flat fallback when WebGL 2 is unavailable. Custom 3D models require WebGL 2.
+## Work on the runtime
 
-## Privacy and limits
-
-- Sharing is opt-in, one source and one viewer. Only pitch, roll, battery percentage, charging state, pulse count, sharing state and a sequence number are sent. No camera, microphone, GPS, contacts, screen capture or remote commands.
-- The source generates a fresh AES-256-GCM key. The key travels in the invitation URL fragment and is stripped from the address bar. Readings are encrypted in the browser, with the room ID authenticated. The server sees network addresses, pairing tokens, timings and frame sizes. Trust the host that serves the JavaScript. Protect the invitation like a password, including copies in chat, QR scanners and clipboard history. Anyone with the complete invitation can attempt to join. The comparison code confirms the invitation, not the identity of a person.
-- Rooms exist only in memory. Invitations expire after two minutes or one claim. Approve within one minute after the viewer joins. Leaving or ending closes the pair. Sessions expire after four hours, after 60 seconds without frames, or on server restart. No session history or model storage.
-- Default limits are 32 concurrent rooms, 30 frames per second per sender with a bounded burst, and 2 KiB per encrypted frame. The browser normally sends 10 readings per second. The relay is a single-process reference implementation. Review and harden your own deployment before serving untrusted users.
-
-## Configuration
-
-- HOST and PORT default to 127.0.0.1 and 8787.
-- RELAY3D_ORIGIN restricts connections to the exact HTTPS origin. Plain HTTP is supported only for loopback development.
-- RELAY3D_HOST_KEY optionally protects room creation. A viewer only needs the invitation.
-
-For embedding a custom access policy, import `createRelayServer` from `server.js`. A host can provide either `authorizeCreate(key, request)` returning exactly true, or `ownerForCreate(request)` returning a stable, opaque owner ID. The owner policy reserves one room per ID in the current server process. A null return denies access. Both functions may be asynchronous. A viewer still needs only the one-time invitation. The standalone runtime has no dependency on a hosted service.
-
-## Optional operations checks
-
-GET `/healthz` checks the process. GET `/readyz` also checks the host's optional `readiness()` callback. Both respond with a single `ok` flag. Failed readiness returns HTTP 503. The server exposes `relayMetrics()` to an embedding host with aggregate counts only.
-
-For a standalone deployment you can enable two independent operations features. Give each a distinct random value such as the result of `openssl rand -hex 32`. Keep both values out of browser code, URLs and logs. Leave them unset to disable them.
-
-- `RELAY3D_METRICS_KEY` enables GET `/internal/metrics` with an Authorization Bearer header. This reports room, peer and frame counts without any room IDs or readings. Restrict the route to your monitoring network.
-- `RELAY3D_PROBE_KEY` allows a trusted monitor to create one short-lived test room by passing this value as the create message key. It has a separate slot, lasts at most 30 seconds and cannot access another room. Treat the probe key as a secret that can start sessions.
-
-After a dropped connection, choose **Create a fresh invitation** on the source. The viewer scans it again. The old invitation is invalidated, and sharing requires approval each time.
-
-## License
-
-[MIT](LICENSE). Third-party packages retain their own licenses. Contributions should use original code and synthetic test data. Never include private device packages, keys or active invitations in issues.
+Run `npm test` to check the model reader, pairing, encryption and relay. The [model reader](public/twin.js), [browser session](public/app.js) and [relay server](server.js) are small entry points for contributors. The [turntable package](examples/turntable.remote.json) is an editable example of the public file format. Contributions are welcome under the [MIT license](LICENSE). Use original assets and synthetic readings in demos.

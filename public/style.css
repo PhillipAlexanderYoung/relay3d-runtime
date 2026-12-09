@@ -32,6 +32,7 @@ p{font-size:16px;line-height:1.5;color:var(--muted);text-wrap:pretty}
 .meters b{display:block;font-size:18px;font-weight:560;letter-spacing:-.03em;margin-top:5px;font-variant-numeric:tabular-nums}
 .meters small{font-size:12px}
 .actions{min-width:0}
+#pack:not([hidden]) + #idle{margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
 button,.file{display:flex;align-items:center;justify-content:center;width:100%;border:0;border-radius:12px;font:inherit;font-weight:620;min-height:51px;padding:12px 16px;margin-top:10px;cursor:pointer;transition:filter .2s}
 button:hover,.file:hover{filter:brightness(1.12)}
 button:active{transform:translateY(1px)}
