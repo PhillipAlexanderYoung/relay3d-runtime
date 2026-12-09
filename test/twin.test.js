@@ -76,7 +76,13 @@ test('the bundled turntable has visible geometry and fits the local viewer', asy
   const { readFile } = await import('node:fs/promises')
   const data = await readFile(new URL('../examples/turntable.remote.json', import.meta.url))
   assert.ok(data.byteLength < 8 * 1024 * 1024)
-  const model = readTwinPack(JSON.parse(data))
+  const pack = JSON.parse(data)
+  // Studio uses these flags to expose each part in the editor.
+  for (const part of pack.objects) {
+    assert.equal(part.capabilities?.spatial, true, part.id)
+    assert.equal(part.capabilities?.renderable, true, part.id)
+  }
+  const model = readTwinPack(pack)
   assert.equal(model.name, 'Marigold 45')
   let visibleMeshes = 0
   model.traverse(node => { if (node.isMesh && node.visible) visibleMeshes++ })

@@ -32,6 +32,11 @@
             "w": 0.9711437137325594
           },
           "space": "world"
+        },
+        "geometrySemantics": {
+          "mode": "scene",
+          "units": "m",
+          "transformSpace": "world"
         }
       },
       "edges": [
@@ -55,7 +60,10 @@
         }
       ],
       "representations": [],
-      "events": []
+      "capabilities": {
+        "spatial": true,
+        "renderable": true
+      }
     },
     {
       "id": "object:marigold-record",
@@ -80,11 +88,26 @@
             "w": 1
           },
           "space": "local"
+        },
+        "geometrySemantics": {
+          "mode": "scene",
+          "units": "m",
+          "transformSpace": "local"
         }
       },
-      "edges": [],
+      "edges": [
+        {
+          "id": "edge:marigold-record-parent",
+          "kind": "locatedIn",
+          "from": "object:marigold-record",
+          "to": "object:marigold-deck"
+        }
+      ],
       "representations": [],
-      "events": []
+      "capabilities": {
+        "spatial": true,
+        "renderable": true
+      }
     },
     {
       "id": "object:marigold-arm",
@@ -109,11 +132,26 @@
             "w": 1
           },
           "space": "local"
+        },
+        "geometrySemantics": {
+          "mode": "scene",
+          "units": "m",
+          "transformSpace": "local"
         }
       },
-      "edges": [],
+      "edges": [
+        {
+          "id": "edge:marigold-arm-parent",
+          "kind": "locatedIn",
+          "from": "object:marigold-arm",
+          "to": "object:marigold-deck"
+        }
+      ],
       "representations": [],
-      "events": []
+      "capabilities": {
+        "spatial": true,
+        "renderable": true
+      }
     },
     {
       "id": "object:marigold-controls",
@@ -138,11 +176,26 @@
             "w": 1
           },
           "space": "local"
+        },
+        "geometrySemantics": {
+          "mode": "scene",
+          "units": "m",
+          "transformSpace": "local"
         }
       },
-      "edges": [],
+      "edges": [
+        {
+          "id": "edge:marigold-controls-parent",
+          "kind": "locatedIn",
+          "from": "object:marigold-controls",
+          "to": "object:marigold-deck"
+        }
+      ],
       "representations": [],
-      "events": []
+      "capabilities": {
+        "spatial": true,
+        "renderable": true
+      }
     }
   ],
   "assets": [],

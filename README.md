@@ -31,18 +31,23 @@ npm start
 
 ## Take a twin from Studio to the runtime
 
-| Action | Where it happens |
-| --- | --- |
-| Build a model, edit its parts, pose the scene, add animations and bind controls | Relay3D Studio |
-| Export an unencrypted PhysicalRemotePack v1 with secrets stripped | Relay3D Studio |
-| Open the file and rotate the assembled model | This runtime, in one browser |
-| Move the model with a phone’s tilt and display available readings | This runtime, with an optional relay session |
+1. Download [Marigold 45](examples/turntable.remote.json?raw=true). In Studio’s **Build** view, open the workspace menu (**•••**), choose **Files & sharing**, then **Import file**.
+2. Select **Counterweighted tonearm** to work on one part, or **Walnut cabinet** to select the root of the assembled twin. Studio is where you pose parts, animate them and bind controls.
+3. With **Walnut cabinet** selected, open **••• → Files & sharing → Export model pack**. The cabinet includes its three children. For this public example, leave the export options unchecked. Choose **Download**, then **New version** if Studio offers it.
+4. In the runtime choose **Open a local twin** and select the exported file. Drag to see the assembled geometry.
 
-The viewer supports embedded static meshes, colors, transforms and simple solids. Choose a pack up to 8 MiB with at most 256 objects. Custom models require WebGL 2. Use Studio for animation clips, individual control bindings, audio, external assets and password-protected packs. Camera and device command integrations belong in the authoring and integration environment.
+![The Marigold 45 model open for editing in Relay3D Studio](docs/media/turntable-in-studio.jpg)
+
+The viewer draws supported embedded meshes and simple solids with their colors and positions. Choose a pack up to 8 MiB with at most 256 objects. Custom models require WebGL 2. Studio provides animation playback, individual control bindings, audio and password-protected packs.
+
+<details>
+<summary>See more Relay3D files on the record shelf</summary>
 
 ![Relay3D Studio’s record shelf with Night Signal, Motor City Sessions and Field Notes](docs/media/relay3d-studio-record-shelf.jpg)
 
-*In Studio, select a record on the shelf to inspect its package, open it or download it. The shelf shows how different twins can travel in the same file format.* [Visit the record shelf](https://relay3d.knoxnetvms.com/discover#records)
+Select a sleeve to inspect its package, open the twin in Studio or download the file. [Visit the record shelf](https://relay3d.knoxnetvms.com/discover#records)
+
+</details>
 
 ## Add a live sensor
 
